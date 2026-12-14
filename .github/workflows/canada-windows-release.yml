@@ -19,6 +19,9 @@ on:
       - "requirements.canada-desktop.txt"
       - "instructions_canada.txt"
       - "VERSION.txt"
+      - "release_self_test.py"
+      - "tests/**"
+      - ".gitattributes"
       - ".github/workflows/canada-windows-release.yml"
 
 permissions:

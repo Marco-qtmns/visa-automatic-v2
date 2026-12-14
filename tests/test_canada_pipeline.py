@@ -37,7 +37,7 @@ class PipelineTests(unittest.TestCase):
         rows[0][48]='Changed city header'
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'changed.csv'
-            with p.open('w',newline='') as f: csv.writer(f).writerows(rows)
+            with p.open('w',newline='',encoding='utf-8') as f: csv.writer(f).writerows(rows)
             with self.assertRaisesRegex(ValueError,'CSV_SCHEMA_MISMATCH'): read_google_forms_csv(p)
         self.assertEqual(source.read_bytes(),before)
 
@@ -160,12 +160,12 @@ class PipelineTests(unittest.TestCase):
 
     def test_raw_address_exact_from_csv(self):
         source=Path(__file__).parent/'fixtures/canada_20260929_synthetic.csv'
-        with source.open() as f: rows=list(csv.reader(f))
+        with source.open(encoding='utf-8',newline='') as f: rows=list(csv.reader(f))
         raw='  Quadra 1, Bloco B\nApartment 2  '
         rows[1][47]=raw
         with tempfile.TemporaryDirectory() as folder:
             p=Path(folder)/'sample.csv'
-            with p.open('w',newline='') as f: csv.writer(f).writerows(rows)
+            with p.open('w',newline='',encoding='utf-8') as f: csv.writer(f).writerows(rows)
             c=read_google_forms_csv(p)[0]
             self.assertEqual(c.contact.address,raw)
             prepare_case(c); self.assertEqual(c.contact.address,raw)

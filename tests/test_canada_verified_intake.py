@@ -132,13 +132,13 @@ class VerifiedIntakeTests(unittest.TestCase):
             self.assertEqual(load_case(path),case)
             csv_path=Path(tmp)/'synthetic.csv'
             row=self.row()
-            with csv_path.open('w',newline='') as f:
+            with csv_path.open('w',newline='',encoding='utf-8') as f:
                 csv.writer(f).writerows([row.headers,row.values+['unexpected cell']])
             with self.assertRaisesRegex(ValueError,'CSV_SCHEMA_MISMATCH'):
                 read_google_forms_csv(csv_path)
 
     def test_matrix_matches_verified_schema_and_actual_mappings(self):
-        matrix=json.loads((ROOT/'canada/coverage_matrix.yaml').read_text())
+        matrix=json.loads((ROOT/'canada/coverage_matrix.yaml').read_text(encoding='utf-8'))
         self.assertEqual(matrix['source']['header_sha256'],HEADER_SHA256)
         self.assertEqual(len(matrix['source_fields']),234)
         case=canada_case_from_csv_row(self.row())

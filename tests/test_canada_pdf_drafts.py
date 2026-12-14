@@ -166,7 +166,7 @@ class CanadaDraftTests(unittest.TestCase):
         path = self.root/'test.canada-case.json'
         save_case(self.case,path)
         self.assertEqual(load_case(path).representative.email,'corrected@example.test')
-        document = json.loads(path.read_text())
+        document = json.loads(path.read_text(encoding='utf-8'))
         del document['case']['representative']
         path.write_text(json.dumps(document))
         self.assertEqual(load_case(path).representative.family_name,'')

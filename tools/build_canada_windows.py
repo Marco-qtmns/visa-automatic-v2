@@ -35,6 +35,7 @@ def verify_packaged_application(executable: Path, report_path: Path, version: st
         "tkinter_startup",
         "bundled_template_pdf_generation",
         "bundled_canada_xfa_drafts",
+        "bundled_canada_pdf_profile",
     }
     missing_checks = required_checks.difference(report.get("checks", []))
     if not report.get("ok") or report.get("version") != version or missing_checks:

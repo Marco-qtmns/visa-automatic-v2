@@ -110,7 +110,7 @@ class AdaptationTests(unittest.TestCase):
             self.assertTrue(case.history.travel_details)
 
     def test_repeated_activity_states_do_not_fill_blank_applicant_state(self):
-        with (FIXTURES / 'canada_csv_synthetic.csv').open(newline='') as f:
+        with (FIXTURES / 'canada_csv_synthetic.csv').open(newline='',encoding='utf-8') as f:
             headers, values = list(csv.reader(f))
         values[headers.index('Estado')] = ''
         i = headers.index('Tipo de atividade') + 1
@@ -141,7 +141,7 @@ class AdaptationTests(unittest.TestCase):
         self.assertEqual(case.raw_response['Unrecognized revised name field'], ['Synthetic'])
 
     def test_added_names_in_legacy_parent_block_do_not_infer_mother(self):
-        with (FIXTURES / 'canada_csv_synthetic.csv').open(newline='') as f:
+        with (FIXTURES / 'canada_csv_synthetic.csv').open(newline='',encoding='utf-8') as f:
             headers, values = list(csv.reader(f))
         headers += ['Sobrenome do genitor 1', 'Nomes do genitor 1', 'País de nascimento do genitor 1']
         values += ['Example', 'Synthetic', 'Brazil']

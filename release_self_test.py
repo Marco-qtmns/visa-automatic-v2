@@ -14,7 +14,7 @@ def run(report_path: str, app_class) -> int:
         from form956a import generate_956a, resource_path, _format_pdf_date
         from models import ApplicantData, RecipientData
 
-        report["version"] = resource_path("VERSION.txt").read_text().strip()
+        report["version"] = resource_path("VERSION.txt").read_text(encoding="utf-8").strip()
         with tempfile.TemporaryDirectory(prefix="956a-self-test-") as tmp:
             original = settings.settings_path
             settings.settings_path = lambda: Path(tmp) / "settings.json"
@@ -74,6 +74,11 @@ def run(report_path: str, app_class) -> int:
                 with fitz.open(Path(tmp) / 'canada-drafts/IMM5257-CONTINUATION-DRAFT.pdf') as supplement:
                     assert 'Synthetic activity 3' in ''.join(page.get_text() for page in supplement)
                 report['checks'].append('bundled_canada_xfa_drafts')
+                from canada.pdf_profile import questions, source_headers
+                from canada.pdf_source_reader import read_google_forms_pdf
+                assert len(questions()) == 233 and len(source_headers()) == 234
+                assert callable(read_google_forms_pdf)
+                report['checks'].append('bundled_canada_pdf_profile')
             finally:
                 settings.settings_path = original
         report["ok"] = True

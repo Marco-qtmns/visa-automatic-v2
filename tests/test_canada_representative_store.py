@@ -24,7 +24,7 @@ class RepresentativeProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'example.canada-representative.json'
             save_profile(source.representative,path)
-            text = path.read_text()
+            text = path.read_text(encoding='utf-8')
             self.assertNotIn('PRIVATE OLD REP',text)
             self.assertNotIn('Cancel and appoint',text)
             self.assertNotIn('action',json.loads(text)['representative'])
@@ -44,7 +44,7 @@ class RepresentativeProfileTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder)/'example.canada-representative.json'
             save_profile(case.representative,path)
-            document = json.loads(path.read_text())
+            document = json.loads(path.read_text(encoding='utf-8'))
             document['representative']['family_name']='MUST NOT APPLY'
             document['representative']['category']='guessed category'
             path.write_text(json.dumps(document))
