@@ -41,6 +41,7 @@ class CanadaWindowsPackagingTests(unittest.TestCase):
             '"--collect-submodules",\n        "australia"',
         ):
             self.assertIn(expected, builder)
+        self.assertNotIn('"--specpath"', builder)
 
     def test_packaged_self_test_requires_all_six_checks(self):
         builder = (ROOT / "tools/build_canada_windows.py").read_text(

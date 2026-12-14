@@ -105,8 +105,6 @@ def main() -> None:
         APP_NAME,
         "--workpath",
         "build/canada-windows",
-        "--specpath",
-        "build/canada-windows",
         "--distpath",
         "dist",
         "--collect-data",
