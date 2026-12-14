@@ -121,7 +121,7 @@ class App(tk.Tk):
         self.australia_panel = ttk.Frame(root)
         self.australia_panel.pack(fill="x")
         self.canada_panel = ttk.LabelFrame(root, text="3. Canada intake", padding=10)
-        ttk.Label(self.canada_panel, text="Load a Canada CSV or saved case. Review answers, add staff follow-ups and representative details, then save. PDF drafts require completion and validation in desktop Adobe Acrobat.", wraplength=740).pack(anchor="w")
+        ttk.Label(self.canada_panel, text="Load a Canada CSV, Google Forms response PDF or saved case. Review answers, add staff follow-ups and representative details, then save. PDF drafts require completion and validation in desktop Adobe Acrobat.", wraplength=740).pack(anchor="w")
         ttk.Button(self.canada_panel, text="Review loaded Canada intake", command=self.review_canada).pack(anchor="w", pady=(10, 0))
         ttk.Button(self.canada_panel, text="Save Canada case", command=self.save_canada_case).pack(anchor="w", pady=(5, 0))
         ttk.Button(self.canada_panel, text="Create Canada PDF drafts", command=self.generate).pack(anchor="w", pady=(5, 0))
@@ -198,14 +198,14 @@ class App(tk.Tk):
         else:
             self.australia_panel.pack_forget()
             self.canada_panel.pack(fill="x", pady=(12, 0), before=self.status_label)
-            self.source_hint.set("Canada: Google Forms/Sheets CSV or saved .canada-case.json file.")
+            self.source_hint.set("Canada: Google Forms/Sheets CSV, Google Forms response PDF or saved .canada-case.json file.")
             self.status.set(
-                "Canada workflow selected. Load a Google Forms CSV "
-                "to review the Canada intake."
+                "Canada workflow selected. Load a Google Forms CSV or "
+                "response PDF to review the Canada intake."
             )
 
     def choose_source(self):
-        filetypes = [("Canada intake / saved case", "*.csv *.canada-case.json"), ("CSV", "*.csv"), ("Canada case", "*.canada-case.json")] if self.workflow.key == "canada" else [("Supported", "*.csv *.pdf"), ("CSV", "*.csv"), ("PDF", "*.pdf")]
+        filetypes = [("Canada intake / saved case", "*.csv *.pdf *.canada-case.json"), ("CSV", "*.csv"), ("Google Forms response PDF", "*.pdf"), ("Canada case", "*.canada-case.json")] if self.workflow.key == "canada" else [("Supported", "*.csv *.pdf"), ("CSV", "*.csv"), ("PDF", "*.pdf")]
         p = filedialog.askopenfilename(filetypes=filetypes)
         if p:
             self.source_path.set(p)
@@ -365,7 +365,7 @@ class App(tk.Tk):
 
     def review_canada(self):
         if self.canada_case is None:
-            messagebox.showinfo("Canada", "Load a Canada CSV response first.")
+            messagebox.showinfo("Canada", "Load a Canada CSV or response PDF first.")
             return
         self.show_canada_review(self.canada_case)
 

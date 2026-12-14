@@ -10,6 +10,15 @@ from .models import Activity, CanadaCase, DocumentReference, FamilyMember
 
 HEADER_SHA256 = '81820c7095e89bb2809f1c674838a95a088524b15efa4e70827a7b535ac0117b'
 PROFILE = 'verified_20260929'
+PDF_PROFILE = 'verified_20260929_pdf'
+USERNAME_PROFILE = 'verified_20260929_username'
+VERIFIED_PROFILES = frozenset((PROFILE, PDF_PROFILE, USERNAME_PROFILE))
+
+
+def is_verified_profile(value):
+    """Return whether a case/profile uses the fingerprint-bound 2026 schema."""
+    profile = value.import_profile if hasattr(value, 'import_profile') else str(value or '')
+    return profile in VERIFIED_PROFILES
 
 
 def _group(start, prefix, names):
@@ -80,6 +89,62 @@ def _assign(case, path, value):
     setattr(obj, parts[-1], value)
 
 
+def build_mapped_case(
+    headers,
+    values,
+    *,
+    import_profile=PROFILE,
+    schema_version='canada_trv_google_form_v1',
+    source_header_sha256=HEADER_SHA256,
+    source_role='csv',
+    raw_response=None,
+    seed=True,
+    seed_options=None,
+):
+    """Build the existing CanadaCase from the verified ordered answer contract.
+
+    CSV and PDF are independent source profiles. Both use the same audited
+    question-to-field contract, while source identity and provenance stay
+    explicit. This helper performs no schema/profile verification itself.
+    """
+    headers = list(headers)
+    values = list(values)
+    if len(headers) != 234 or len(values) != 234:
+        raise ValueError('Canada response width does not match the verified 234-column schema')
+    if raw_response is None:
+        raw_response = {}
+        for header, value in zip(headers, values):
+            raw_response.setdefault(str(header or ''), []).append(str(value or ''))
+    case = CanadaCase(
+        import_profile=import_profile,
+        source_headers=headers,
+        source_header_sha256=source_header_sha256,
+        raw_response=raw_response,
+        activities=[Activity(source_block_index=i + 1, source_role=source_role) for i in range(4)],
+    )
+    case.family.parents = [
+        FamilyMember(source_block_index=i + 1, source_role=role, confirmed_role=role)
+        for i, role in enumerate(('father', 'mother'))
+    ]
+    case.family.children = [
+        FamilyMember(source_block_index=i + 1, source_role='child') for i in range(5)
+    ]
+    case.documents = [DocumentReference(
+        source_role='applicant' if i < 226 else 'sponsor',
+        source_block_index=i,
+        category=headers[i].strip(),
+    ) for i in range(212, 233)]
+    for column, path in COLUMN_TARGETS.items():
+        value = str(values[column] or '')
+        _assign(case, path, value if path == 'contact.address' else value.strip())
+    case.schema_version = schema_version
+    case.source_email = case.contact.email
+    if seed:
+        from .provenance import seed_source
+        seed_source(case, COLUMN_TARGETS, **(seed_options or {}))
+    return case
+
+
 def read_verified(row, header_sha256, *, verified_source_fingerprint=None):
     from .source_readers import header_fingerprint
     permitted_source = (
@@ -92,27 +157,12 @@ def read_verified(row, header_sha256, *, verified_source_fingerprint=None):
         raise ValueError('Verified Canada column mapping cannot be used for a changed schema')
     if len(row.values) != 234:
         raise ValueError('Canada response width does not match the verified 234-column schema')
-    case = CanadaCase(
-        import_profile=PROFILE, source_headers=list(row.headers), source_header_sha256=header_sha256,
+    return build_mapped_case(
+        row.headers,
+        row.values,
+        source_header_sha256=header_sha256,
         raw_response=row.raw_dict(),
-        activities=[Activity(source_block_index=i + 1, source_role='csv') for i in range(4)],
     )
-    case.family.parents = [
-        FamilyMember(source_block_index=i + 1, source_role=role, confirmed_role=role)
-        for i, role in enumerate(('father', 'mother'))
-    ]
-    case.family.children = [FamilyMember(source_block_index=i + 1, source_role='child') for i in range(5)]
-    case.documents = [DocumentReference(
-        source_role='applicant' if i < 226 else 'sponsor', source_block_index=i,
-        category=row.headers[i].strip()) for i in range(212, 233)]
-    for column, path in COLUMN_TARGETS.items():
-        # Preserve the entered date/amount/text. No name or money transformation.
-        _assign(case, path, str(row.values[column] or '') if path == 'contact.address' else str(row.values[column] or '').strip())
-    from .provenance import seed_source
-    case.schema_version = 'canada_trv_google_form_v1'
-    seed_source(case, COLUMN_TARGETS)
-    case.source_email = case.contact.email
-    return case
 
 
 def restore_explicit_applicant(case):
@@ -123,7 +173,7 @@ def restore_explicit_applicant(case):
     """
     from .source_readers import header_fingerprint
     from .provenance import mark, source_digest
-    if header_fingerprint(case.source_headers) != HEADER_SHA256:
+    if not is_verified_profile(case) or header_fingerprint(case.source_headers) != HEADER_SHA256:
         return
     occurrences = {}
     protected = {1,2,9,47,48,49,50}
@@ -141,4 +191,10 @@ def restore_explicit_applicant(case):
             continue
         value = answers[occurrence] if index == 47 else answers[occurrence].strip()
         _assign(case,path,value)
-        mark(case,path,value,'csv_explicit',f'csv:{case.schema_version}:column[{index}]:{header}',True)
+        is_pdf = case.import_profile == PDF_PROFILE
+        source_type = 'pdf_explicit' if is_pdf else 'csv_explicit'
+        source_ref = (
+            f'pdf:{case.schema_version}:question[{index}]:{header}' if is_pdf else
+            f'csv:{case.schema_version}:column[{index}]:{header}'
+        )
+        mark(case,path,value,source_type,source_ref,True)

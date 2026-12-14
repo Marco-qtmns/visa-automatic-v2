@@ -1,0 +1,48 @@
+CANADA VISA GENERATOR - WINDOWS INSTALLATION AND USE
+
+REQUIREMENTS
+============
+- Windows 10 or Windows 11 (64-bit)
+- Adobe Acrobat Reader or Adobe Acrobat for the mandatory final review
+- No Python installation, database or server is required
+
+INSTALLATION
+============
+1. Download Canada_Visa_Generator_Setup.exe from the approved company release.
+2. Optionally compare its SHA-256 hash with Canada_Visa_Generator_Setup.exe.sha256.
+3. Run the installer. Administrator rights should not be required.
+4. Start "Canada Visa Generator" from the Start Menu.
+
+The unsigned internal installer may trigger Windows SmartScreen. Use only the
+approved company release; do not disable Windows Defender or antivirus software.
+
+LOCAL WORKFLOW
+==============
+1. Select Canada in the desktop application.
+2. Import the completed Google Forms response PDF (or a supported CSV/saved case).
+3. Review every imported answer and resolve all highlighted missing, ambiguous or
+   inconsistent values. Never replace a customer answer by guessing.
+4. Add or review the locally stored representative profile for the case.
+5. Create a new Canada output bundle.
+6. Open IMM5257, IMM5707 and IMM5476 in desktop Adobe Acrobat.
+7. Check all pages, editable fields and validation messages. Complete any remaining
+   manual corrections. Signatures are intentionally left blank.
+
+The program processes customer data locally. It does not require FastAPI, Next.js,
+PostgreSQL, Docker, an external server or external AI.
+
+PORTABLE USE
+============
+Canada_Visa_Generator_Portable.zip contains the same verified desktop application.
+Extract the complete archive to a local folder before starting
+Canada_Visa_Generator.exe. Do not run the executable from inside the ZIP file.
+
+UNINSTALL
+=========
+Windows Settings -> Apps -> Installed apps -> Canada Visa Generator -> Uninstall
+
+IMPORTANT VERIFICATION LIMIT
+============================
+A generated bundle is not submission-ready until a staff member has opened and
+checked all three official forms in desktop Adobe Acrobat. Complete signatures only
+as part of the authorised manual process.

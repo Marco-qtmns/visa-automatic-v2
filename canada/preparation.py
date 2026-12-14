@@ -134,7 +134,8 @@ def child_given_names(surname, entered):
 def _prepare(case):
     """Fill unambiguous empty derived fields; never overwrite staff corrections."""
     reviewed = {change.path for change in case.review_changes}
-    if case.import_profile == 'verified_20260929':
+    from .verified_intake import is_verified_profile
+    if is_verified_profile(case):
         for i,child in enumerate(case.family.children):
             if not child.given_names and f'family.children[{i}].given_names' not in reviewed:
                 child.given_names = child_given_names(child.family_name, child.full_name)
@@ -209,7 +210,7 @@ def prepare_case(case):
     from .review import editable_fields
     from .provenance import mark, apply_overrides
     from uuid import uuid4
-    from .verified_intake import restore_explicit_applicant
+    from .verified_intake import is_verified_profile, restore_explicit_applicant
     restore_explicit_applicant(case)
     apply_overrides(case)
     before = editable_fields(case)
@@ -232,9 +233,9 @@ def prepare_case(case):
     submitted = application_date(case)
     for i,p in enumerate(case.family.parents):
         p.id = p.id or f'parent-{p.source_block_index or i+1}'
-        if case.import_profile == 'verified_20260929' and not p.confirmed_role:
+        if is_verified_profile(case) and not p.confirmed_role:
             p.confirmed_role = {1:'father',2:'mother'}.get(p.source_block_index, '')
-        if case.import_profile == 'verified_20260929' and not p.given_names and p.full_name and f'family.parents[{i}].given_names' not in case.overrides:
+        if is_verified_profile(case) and not p.given_names and p.full_name and f'family.parents[{i}].given_names' not in case.overrides:
             # Older saved cases used full_name for the now-confirmed given-name column.
             p.given_names = p.full_name
         p.guardian_status = ''
@@ -276,7 +277,8 @@ def prepare_case(case):
 
 def supported_official_answers(case):
     """Only implications justified by the exact verified question contract."""
-    if case.import_profile != 'verified_20260929': return {}
+    from .verified_intake import is_verified_profile
+    if not is_verified_profile(case): return {}
     yes = lambda value: norm(value) in ('yes','sim')
     answers={}
     if yes(case.history.canada_refusal_answer) or yes(case.history.other_refusal_answer):

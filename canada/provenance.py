@@ -19,14 +19,34 @@ def mark(case, path, value, source_type, source_ref, confirmed=False):
                                        confirmed, source_digest(case), context_digest(case,path))
 
 
-def seed_source(case, columns=None):
+def seed_source(
+    case,
+    columns=None,
+    *,
+    source_type='csv_explicit',
+    source_scheme='csv',
+    source_refs=None,
+    confirmed=True,
+):
+    """Seed explicit source values without coupling provenance to CSV.
+
+    The defaults intentionally preserve the existing CSV provenance contract.
+    Other verified adapters may identify their real source type/scheme and pass
+    field-specific references, while still using the canonical CanadaCase and
+    source-bound override lifecycle.
+    """
     from .review import editable_fields
     case.case_id = case.case_id or source_digest(case)[:24]
     refs = {path: f'csv:{case.schema_version}:column[{col}]:{case.source_headers[col]}'
             for col, path in (columns or {}).items()}
+    if source_scheme != 'csv':
+        refs = {path: f'{source_scheme}:{case.schema_version}:column[{col}]:{case.source_headers[col]}'
+                for col, path in (columns or {}).items()}
+    refs.update(source_refs or {})
     for path, value in editable_fields(case).items():
         if value and path not in case.provenance:
-            mark(case, path, value, 'csv_explicit', refs.get(path, 'csv:' + path), True)
+            mark(case, path, value, source_type,
+                 refs.get(path, source_scheme + ':' + path), confirmed)
 
 
 def override(case, path, value, confirmed=False, reference='staff review'):

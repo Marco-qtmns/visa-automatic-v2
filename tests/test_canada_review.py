@@ -108,6 +108,12 @@ class ReviewTests(unittest.TestCase):
     def run_editor(self, accept, add_child=False, compact_answer=False, finance_task=False):
         from canada.review_ui import show_review
         case = self.case()
+        if finance_task:
+            # This mocked dialog test exercises only funds/evidence. The legacy
+            # all-marker fixture deliberately does not contain parseable dates;
+            # keep the new trip-date validation out of this unrelated widget count.
+            case.trip.arrival_date = ''
+            case.trip.departure_date = ''
         from canada.preparation import prepare_case
         prepare_case(case)
         original = deepcopy(case)

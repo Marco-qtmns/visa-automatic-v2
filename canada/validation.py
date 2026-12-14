@@ -1,6 +1,8 @@
 """Structured, deduplicated validation of CanadaCase, independent of widgets."""
 from dataclasses import dataclass, field as dc_field
 from copy import deepcopy
+from datetime import date
+import re
 from .preparation import prepare_case, norm, date_value, application_date, is_confirmed, record_errors, date_bounds
 from .provenance import confirmed
 
@@ -70,6 +72,15 @@ LABELS = {
     'ACTIVITY_TIMELINE_GAP': 'Activity timeline gap: review uncovered periods',
     'BIRTH_DATE_INVALID': 'Birth date is invalid or after the application date',
     'AVAILABLE_FUNDS_INVALID': 'Available funds must be a non-negative CAD amount',
+    'NAME_COMPONENTS_IDENTICAL': 'Family and given names are identical; confirm both components',
+    'PLACEHOLDER_VALUE': 'Replace the placeholder with the customer answer or explicitly confirmed correction',
+    'PASSPORT_DATE_INVALID': 'Passport issue/expiry date is invalid or incomplete',
+    'PASSPORT_VALIDITY_INVALID': 'Passport issue and expiry dates do not describe a valid current document',
+    'PASSPORT_EXPIRES_BEFORE_TRAVEL': 'Passport expires before the planned trip ends',
+    'TRIP_DATE_INVALID': 'Planned arrival/departure date is invalid or incomplete',
+    'TRIP_DATE_RANGE_INVALID': 'Planned departure precedes planned arrival',
+    'TRIP_DURATION_MISMATCH': 'Planned duration contradicts the arrival/departure dates',
+    'PDF_ANSWER_AMBIGUOUS': 'Confirm or correct the answer that could not be read unambiguously from the PDF',
 }
 
 
@@ -85,6 +96,28 @@ BRAZIL_STATES = set('AC AL AP AM BA CE DF ES GO MA MT MS MG PA PB PR PE PI RJ RN
 BRAZIL_STATES.update(norm(s) for s in ('Acre','Alagoas','Amapá','Amazonas','Bahia','Ceará','Distrito Federal','Espírito Santo','Goiás','Maranhão','Mato Grosso','Mato Grosso do Sul','Minas Gerais','Pará','Paraíba','Paraná','Pernambuco','Piauí','Rio de Janeiro','Rio Grande do Norte','Rio Grande do Sul','Rondônia','Roraima','Santa Catarina','São Paulo','Sergipe','Tocantins'))
 
 
+_EXACT_PLACEHOLDERS = {
+    'placeholder', 'tbd', 'todo', 'unknown', 'desconhecido', 'desconhecida',
+    'dummy',
+}
+
+
+def _is_placeholder(value):
+    """Recognize explicit filler text without reinterpreting real answers."""
+    value = str(value or '').strip()
+    if not value:
+        return False
+    normalized = norm(value)
+    return bool(re.search(r'x{4,}', normalized, flags=re.I)) or normalized in _EXACT_PLACEHOLDERS
+
+
+def _full_date(value):
+    parsed = date_value(value)
+    if len(parsed) != 10:
+        raise ValueError('A complete date is required')
+    return parsed
+
+
 def validate_case(source):
     # Validation is pure for the caller. All consumers use the same preparation.
     case = prepare_case(deepcopy(source))
@@ -95,6 +128,71 @@ def validate_case(source):
     for path,value in [('identity.family_name',case.identity.family_name),('identity.given_names',case.identity.given_names),
                        ('identity.date_of_birth',case.identity.date_of_birth),('passport.number',case.passport.number)]:
         if not value.strip(): add('REQUIRED_FIELD_MISSING',path)
+
+    def identical_names(field, family_name, given_names, entity='applicant', entity_id='applicant'):
+        family_key = re.sub(r'\s+', ' ', norm(family_name))
+        given_key = re.sub(r'\s+', ' ', norm(given_names))
+        if family_key and given_key and family_key == given_key:
+            add('NAME_COMPONENTS_IDENTICAL', field, entity, entity_id,
+                resolution='confirm_or_edit',
+                values={'family_name':family_name, 'given_names':given_names})
+
+    identical_names('identity.family_name', case.identity.family_name, case.identity.given_names)
+    identical_names('relationships.spouse_family_name', case.relationships.spouse_family_name,
+                    case.relationships.spouse_given_names, 'spouse', 'spouse')
+    identical_names('relationships.former_spouse_family_name', case.relationships.former_spouse_family_name,
+                    case.relationships.former_spouse_given_names, 'former_spouse', 'former_spouse')
+
+    critical_values = {
+        'identity.family_name':case.identity.family_name,
+        'identity.given_names':case.identity.given_names,
+        'identity.date_of_birth':case.identity.date_of_birth,
+        'identity.birth_country':case.identity.birth_country,
+        'identity.city_of_birth':case.identity.city_of_birth,
+        'identity.nationality':case.identity.nationality,
+        'identity.residence_country':case.identity.residence_country,
+        'identity.residence_status':case.identity.residence_status,
+        'identity.residence_since':case.identity.residence_since,
+        'passport.number':case.passport.number,
+        'passport.issuing_country':case.passport.issuing_country,
+        'passport.issue_date':case.passport.issue_date,
+        'passport.expiry_date':case.passport.expiry_date,
+        'passport.identity_number':case.passport.identity_number,
+        'passport.identity_country':case.passport.identity_country,
+        'passport.identity_issue_date':case.passport.identity_issue_date,
+        'passport.identity_expiry_date':case.passport.identity_expiry_date,
+        'contact.address':case.contact.address,
+        'contact.country':case.contact.country,
+        'contact.city':case.contact.city,
+        'contact.state':case.contact.state,
+        'contact.postcode':case.contact.postcode,
+        'contact.email':case.contact.email,
+        'contact.phone':case.contact.phone,
+        'trip.purpose':case.trip.purpose,
+        'trip.arrival_date':case.trip.arrival_date,
+        'trip.departure_date':case.trip.departure_date,
+        'trip.duration_days':case.trip.duration_days,
+        'trip.available_funds_cad':case.trip.available_funds_cad,
+        'trip.payer':case.trip.payer,
+        'trip.host_name':case.trip.host_name,
+        'trip.host_address':case.trip.host_address,
+        'trip.host_postcode':case.trip.host_postcode,
+        'trip.host_phone':case.trip.host_phone,
+        'trip.host_email':case.trip.host_email,
+    }
+    for path, value in critical_values.items():
+        if _is_placeholder(value):
+            add('PLACEHOLDER_VALUE', path, path.split('.')[0], path.split('.')[0],
+                resolution='confirm_or_edit', values={'detected_value':value}, status='ERROR')
+
+    from .review import editable_fields
+    available_fields = editable_fields(case)
+    for path, origin in case.provenance.items():
+        if (origin.source_type == 'pdf_ambiguous' and not origin.confirmed
+                and path in available_fields):
+            add('PDF_ANSWER_AMBIGUOUS', path, 'source', case.case_id or 'pdf',
+                resolution='confirm_or_edit', suggestion=origin.value,
+                values={'source_ref':origin.source_ref, 'detected_value':origin.value})
     if not case.identity.sex: add('APPLICANT_SEX_MISSING','identity.sex')
     if not case.identity.birth_country:
         add('BIRTH_COUNTRY_MISSING','identity.birth_country',resolution='confirm_or_edit',
@@ -109,7 +207,7 @@ def validate_case(source):
             add('STAFF_OVERRIDE_STALE',path,'case',case.case_id,resolution='confirm_or_edit',suggestion=item.value)
     submitted = application_date(case)
     if not submitted: add('APPLICATION_DATE_MISSING','staff_review.application_date')
-    if case.identity.date_of_birth:
+    if case.identity.date_of_birth and not _is_placeholder(case.identity.date_of_birth):
         try:
             born = date_value(case.identity.date_of_birth)
             if len(born) != 10 or (submitted and born > submitted): raise ValueError()
@@ -118,11 +216,69 @@ def validate_case(source):
                 if ay-by-((am,ad)<(bm,bd)) < 18 and case.staff_review.legal_guardian not in ('father','mother','both','other'):
                     add('LEGAL_GUARDIAN_REQUIRED','staff_review.legal_guardian')
         except ValueError: add('BIRTH_DATE_INVALID','identity.date_of_birth',status='ERROR')
+
+    passport_dates = {}
+    for name in ('issue_date', 'expiry_date'):
+        value = getattr(case.passport, name)
+        if value and not _is_placeholder(value):
+            try:
+                passport_dates[name] = _full_date(value)
+            except ValueError:
+                add('PASSPORT_DATE_INVALID', 'passport.'+name, 'passport', 'passport',
+                    resolution='confirm_or_edit', values={'entered_value':value}, status='ERROR')
+    issue_date = passport_dates.get('issue_date')
+    expiry_date = passport_dates.get('expiry_date')
+    if issue_date and expiry_date and issue_date >= expiry_date:
+        add('PASSPORT_VALIDITY_INVALID', 'passport.expiry_date', 'passport', 'passport',
+            resolution='confirm_or_edit',
+            values={'issue_date':issue_date, 'expiry_date':expiry_date}, status='ERROR')
+    if submitted and issue_date and issue_date > submitted:
+        add('PASSPORT_VALIDITY_INVALID', 'passport.issue_date', 'passport', 'passport',
+            resolution='confirm_or_edit',
+            values={'issue_date':issue_date, 'application_date':submitted}, status='ERROR')
+    if submitted and expiry_date and expiry_date < submitted:
+        add('PASSPORT_VALIDITY_INVALID', 'passport.expiry_date', 'passport', 'passport',
+            resolution='confirm_or_edit',
+            values={'expiry_date':expiry_date, 'application_date':submitted}, status='ERROR')
+
+    trip_dates = {}
+    for name in ('arrival_date', 'departure_date'):
+        value = getattr(case.trip, name)
+        if value and not _is_placeholder(value):
+            try:
+                trip_dates[name] = _full_date(value)
+            except ValueError:
+                add('TRIP_DATE_INVALID', 'trip.'+name, 'trip', 'trip',
+                    resolution='confirm_or_edit', values={'entered_value':value}, status='ERROR')
+    arrival_date = trip_dates.get('arrival_date')
+    departure_date = trip_dates.get('departure_date')
+    if arrival_date and departure_date and departure_date < arrival_date:
+        add('TRIP_DATE_RANGE_INVALID', 'trip.departure_date', 'trip', 'trip',
+            resolution='confirm_or_edit',
+            values={'arrival_date':arrival_date, 'departure_date':departure_date}, status='ERROR')
+    elif arrival_date and departure_date and case.trip.duration_days.strip():
+        duration = re.fullmatch(r'\s*(\d+)\s*(?:dias?|days?)?\s*',
+                                case.trip.duration_days, flags=re.I)
+        if duration:
+            elapsed = (date.fromisoformat(departure_date) - date.fromisoformat(arrival_date)).days
+            entered = int(duration.group(1))
+            # Intake wording may mean elapsed days or inclusive calendar days.
+            if entered not in (elapsed, elapsed + 1):
+                add('TRIP_DURATION_MISMATCH', 'trip.duration_days', 'trip', 'trip',
+                    resolution='confirm_or_edit',
+                    values={'entered_duration':str(entered), 'elapsed_days':str(elapsed),
+                            'inclusive_days':str(elapsed + 1)}, status='ERROR')
+    travel_end = departure_date or arrival_date
+    if expiry_date and travel_end and expiry_date < travel_end:
+        add('PASSPORT_EXPIRES_BEFORE_TRAVEL', 'passport.expiry_date', 'passport', 'passport',
+            resolution='confirm_or_edit',
+            values={'expiry_date':expiry_date, 'travel_end':travel_end}, status='ERROR')
     for group in ('parents','children'):
         for i,p in enumerate(getattr(case.family,group)):
             if not any((p.family_name,p.given_names,p.full_name)): continue
             entity='parent' if group=='parents' else 'child'
             path=f'family.{group}[{i}]'; values={'block':str(p.source_block_index or i+1)}
+            identical_names(path+'.family_name', p.family_name, p.given_names, entity, p.id or str(i))
             if entity=='parent' and p.confirmed_role not in ('father','mother'):
                 add('PARENT_ROLE_MISSING',path+'.confirmed_role',entity,p.id or str(i),values=values)
             if not p.family_name or not p.given_names:
@@ -185,7 +341,7 @@ def validate_case(source):
         add('EDUCATION_LOCATION_INCOMPLETE','education','education','education')
     spending={'estimated_trip_spending':case.trip.estimated_spend,'estimated_trip_spending_currency':case.trip.estimated_spend_currency}
     if not case.trip.available_funds_cad: add('AVAILABLE_FUNDS_CAD_MISSING','trip.available_funds_cad','finances','finances',values=spending)
-    else:
+    elif not _is_placeholder(case.trip.available_funds_cad):
         from decimal import Decimal, InvalidOperation
         try:
             amount=Decimal(case.trip.available_funds_cad)

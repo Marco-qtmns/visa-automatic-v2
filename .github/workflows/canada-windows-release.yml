@@ -1,0 +1,70 @@
+name: Build Canada Windows release
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "canada-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-canada-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          architecture: "x64"
+          cache: "pip"
+          cache-dependency-path: requirements.canada-desktop.txt
+
+      - name: Install Canada desktop build dependencies
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.canada-desktop.txt
+
+      - name: Validate release version
+        shell: pwsh
+        run: |
+          $version = (Get-Content VERSION.txt -Raw).Trim()
+          if ("${{ github.ref }}".StartsWith("refs/tags/") -and "${{ github.ref_name }}" -ne "canada-v$version") {
+            throw "Canada release tag does not match VERSION.txt"
+          }
+
+      - name: Install Inno Setup
+        shell: pwsh
+        run: choco install innosetup -y --no-progress
+
+      - name: Build and verify portable and installed Canada app
+        shell: pwsh
+        run: python tools/build_canada_windows.py --verify-install
+
+      - name: Upload Canada build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Canada-Visa-Generator-Windows
+          path: release/*
+          if-no-files-found: error
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/canada-v')
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${{ github.ref_name }}" `
+            release\Canada_Visa_Generator_Setup.exe `
+            release\Canada_Visa_Generator_Setup.exe.sha256 `
+            release\Canada_Visa_Generator_Portable.zip `
+            release\Canada_Visa_Generator_Portable.zip.sha256 `
+            release\instructions_canada.txt `
+            --title "Canada Visa Generator ${{ github.ref_name }}" `
+            --notes-file RELEASE_NOTES_CANADA.md
