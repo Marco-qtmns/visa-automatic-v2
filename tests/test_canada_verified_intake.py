@@ -6,7 +6,15 @@ import tempfile
 import unittest
 
 from canada.case_store import load_case, save_case
-from canada.source_readers import CsvResponseRow, canada_case_from_csv_row, header_fingerprint, read_google_forms_csv
+from canada.provenance import source_digest
+from canada.source_readers import (
+    GOOGLE_USERNAME_HEADER,
+    GOOGLE_USERNAME_PROFILE_SHA256,
+    CsvResponseRow,
+    canada_case_from_csv_row,
+    header_fingerprint,
+    read_google_forms_csv,
+)
 from canada.verified_intake import HEADER_SHA256, COLUMN_TARGETS, read_verified
 from backend.app.config.canada_import_mapping import verified_csv_mapping_coverage
 
@@ -42,6 +50,31 @@ class VerifiedIntakeTests(unittest.TestCase):
             self.assertEqual(target_value(case, path), row.values[index], path)
         self.assertEqual(case.import_profile, 'verified_20260929')
         self.assertEqual(sum(map(len, case.raw_response.values())), 234)
+
+    def test_username_profile_provenance_uses_final_235_column_source(self):
+        fixture = ROOT / 'bugfix-fixtures/csv-with-username-email.csv'
+        with fixture.open(
+            encoding='utf-8-sig', newline=''
+        ) as handle:
+            headers, values = list(csv.reader(handle))
+        row = CsvResponseRow(headers, values)
+        self.assertEqual(header_fingerprint(row.headers), GOOGLE_USERNAME_PROFILE_SHA256)
+
+        case = read_google_forms_csv(fixture)[0]
+        digest = source_digest(case)
+        self.assertEqual(case.import_profile, 'verified_20260929_username')
+        self.assertEqual(case.contact.email, row.values[1])
+        self.assertEqual(case.case_id, digest[:24])
+        self.assertTrue(case.provenance)
+        self.assertTrue(all(origin.source_digest == digest for origin in case.provenance.values()))
+        self.assertEqual(
+            case.provenance['identity.family_name'].source_ref,
+            f'csv:{case.schema_version}:column[2]:{row.headers[2]}',
+        )
+        self.assertEqual(
+            case.provenance['contact.email'].source_ref,
+            f'csv:{case.schema_version}:column[1]:{GOOGLE_USERNAME_HEADER}',
+        )
 
     def test_parent_country_typo_resolves_within_exact_verified_blocks(self):
         row = self.row({117:'', 127:'Synthetic country 2'})

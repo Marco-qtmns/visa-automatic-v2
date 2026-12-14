@@ -42,6 +42,23 @@ class CanadaWindowsPackagingTests(unittest.TestCase):
         ):
             self.assertIn(expected, builder)
 
+    def test_packaged_self_test_requires_all_six_checks(self):
+        builder = (ROOT / "tools/build_canada_windows.py").read_text(
+            encoding="utf-8"
+        )
+        self_test = (ROOT / "release_self_test.py").read_text(encoding="utf-8")
+        checks = (
+            "empty_recipient_defaults",
+            "legacy_settings_preserved",
+            "tkinter_startup",
+            "bundled_template_pdf_generation",
+            "bundled_canada_xfa_drafts",
+            "bundled_canada_pdf_profile",
+        )
+        for check in checks:
+            self.assertIn(check, builder)
+            self.assertIn(check, self_test)
+
     def test_canada_installer_is_separate_from_existing_australia_installer(self):
         canada = (ROOT / "installer/Canada_Visa_Generator.iss").read_text(
             encoding="utf-8"

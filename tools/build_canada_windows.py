@@ -32,6 +32,8 @@ def verify_packaged_application(executable: Path, report_path: Path, version: st
     command(executable, "--self-test", report_path, timeout=120)
     report = json.loads(report_path.read_text(encoding="utf-8"))
     required_checks = {
+        "empty_recipient_defaults",
+        "legacy_settings_preserved",
         "tkinter_startup",
         "bundled_template_pdf_generation",
         "bundled_canada_xfa_drafts",

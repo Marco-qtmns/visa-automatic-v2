@@ -2,6 +2,7 @@
 import csv
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 import tempfile
 from types import SimpleNamespace
@@ -190,7 +191,14 @@ class CaseStorageTests(unittest.TestCase):
             save_case(case, path)
             self.assertEqual(load_case(path), case)
             self.assertEqual(CanadaWorkflow().read_source(path), [case])
-            self.assertEqual(path.stat().st_mode & 0o077, 0)
+            if os.name == 'posix':
+                self.assertEqual(path.stat().st_mode & 0o077, 0)
+            else:
+                # Windows protects files with ACLs; its emulated POSIX mode
+                # bits cannot prove owner-only access. The write/read
+                # round-trip above and these filesystem checks remain valid.
+                self.assertTrue(path.is_file())
+                self.assertGreater(path.stat().st_size, 0)
 
     def test_source_overwrite_and_invalid_formats_are_rejected(self):
         with tempfile.TemporaryDirectory() as tmp:

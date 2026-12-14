@@ -246,7 +246,7 @@ def _applicant_state(row: CsvResponseRow) -> str:
 
 
 def canada_case_from_csv_row(row: CsvResponseRow) -> CanadaCase:
-    from .verified_intake import HEADER_SHA256, read_verified
+    from .verified_intake import COLUMN_TARGETS, HEADER_SHA256, read_verified
     fingerprint = header_fingerprint(row.headers)
     if fingerprint == HEADER_SHA256:
         return read_verified(row, fingerprint)
@@ -260,7 +260,11 @@ def canada_case_from_csv_row(row: CsvResponseRow) -> CanadaCase:
             verified_source_fingerprint=GOOGLE_USERNAME_PROFILE_SHA256,
         )
         dedicated_email = case.contact.email.strip()
-        if _EMAIL.fullmatch(username) and (not dedicated_email or dedicated_email.casefold() == username.casefold()):
+        username_is_source = bool(
+            _EMAIL.fullmatch(username)
+            and (not dedicated_email or dedicated_email.casefold() == username.casefold())
+        )
+        if username_is_source:
             case.contact.email = username
             case.source_email = username
         case.raw_response = row.raw_dict()
@@ -268,6 +272,20 @@ def canada_case_from_csv_row(row: CsvResponseRow) -> CanadaCase:
         case.source_header_sha256 = fingerprint
         case.schema_version = "canada_trv_google_form_username_v1"
         case.import_profile = "verified_20260929_username"
+        # read_verified initially binds origins to the projected 234-column
+        # source. Re-seed only after restoring the real 235-column headers and
+        # raw answers, otherwise every origin is stale immediately and its
+        # column reference is off by one.
+        from .provenance import seed_source
+        case.provenance.clear()
+        case.case_id = ""
+        shifted_columns = {column + 1: path for column, path in COLUMN_TARGETS.items()}
+        source_refs = {}
+        if username_is_source:
+            source_refs["contact.email"] = (
+                f"csv:{case.schema_version}:column[1]:{row.headers[1]}"
+            )
+        seed_source(case, shifted_columns, source_refs=source_refs)
         return case
     applicant_email, host_email = _contact_values(row, "E-mail")
     applicant_phone, host_phone = _contact_values(row, "Telefone")
