@@ -18,7 +18,7 @@ approved company release; do not disable Windows Defender or antivirus software.
 
 LOCAL WORKFLOW
 ==============
-1. Select Canada in the desktop application.
+1. The application starts directly in Canada mode.
 2. Import the completed Google Forms response PDF (or a supported CSV/saved case).
 3. Review every imported answer and resolve all highlighted missing, ambiguous or
    inconsistent values. Never replace a customer answer by guessing.

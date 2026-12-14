@@ -35,6 +35,7 @@ def verify_packaged_application(executable: Path, report_path: Path, version: st
         "empty_recipient_defaults",
         "legacy_settings_preserved",
         "tkinter_startup",
+        "desktop_start_profile",
         "bundled_template_pdf_generation",
         "bundled_canada_xfa_drafts",
         "bundled_canada_pdf_profile",

@@ -2,6 +2,7 @@
 from datetime import date
 import json
 from pathlib import Path
+import sys
 import tempfile
 import traceback
 
@@ -39,9 +40,26 @@ def run(report_path: str, app_class) -> int:
                     app.update_idletasks()
                     assert {"city", "state", "postcode"} <= app.vars.keys()
                     assert not any(app.settings_data["recipient"].values())
+                    if Path(sys.executable).stem.casefold() == "canada_visa_generator":
+                        expected_destination = "Canada"
+                        expected_workflow = "canada"
+                        expected_title = "Canada Visa Generator"
+                    else:
+                        expected_destination = "Australia"
+                        expected_workflow = "australia"
+                        expected_title = "Visa Automatic"
+                    assert app.destination.get() == expected_destination
+                    assert app.workflow.key == expected_workflow
+                    assert app.title() == expected_title
+                    report["desktop"] = {
+                        "destination": app.destination.get(),
+                        "workflow": app.workflow.key,
+                        "title": app.title(),
+                    }
                 finally:
                     app.destroy()
                 report["checks"].append("tkinter_startup")
+                report["checks"].append("desktop_start_profile")
 
                 applicant = ApplicantData(family_name="TEST", given_names="CLIENT",
                     date_of_birth="01/01/2000", title="Ms", date_lodged="01/01/2026",

@@ -14,6 +14,19 @@ from source_readers import infer_title
 from workflows import get_workflow
 
 
+def desktop_profile(
+    executable: str | Path | None = None,
+    *,
+    frozen: bool | None = None,
+) -> tuple[str, str]:
+    """Return the destination and title for this packaged desktop executable."""
+    is_frozen = bool(getattr(sys, "frozen", False)) if frozen is None else frozen
+    executable_name = Path(executable or sys.executable).stem.casefold()
+    if is_frozen and executable_name == "canada_visa_generator":
+        return "Canada", "Canada Visa Generator"
+    return "Australia", "Visa Automatic"
+
+
 class ScrollableFrame(ttk.Frame):
     """Vertically scrollable ttk container with mouse-wheel / trackpad support."""
     def __init__(self, parent, *args, **kwargs):
@@ -76,18 +89,21 @@ class ScrollableFrame(ttk.Frame):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        self.title("Visa Automatic")
+        initial_destination, window_title = desktop_profile()
+        self.title(window_title)
         self.geometry("820x720")
         self.minsize(680, 480)
         self.settings_data = load_settings()
-        self.destination = tk.StringVar(value="Australia")
-        self.workflow = get_workflow("australia")
+        self.destination = tk.StringVar(value=initial_destination)
+        self.workflow = get_workflow(initial_destination.casefold())
         self.applicant = ApplicantData(country=self.settings_data.get("default_client_country", "BRAZIL"))
         self.canada_case = None
         self.source_path = tk.StringVar()
         self.output_dir = tk.StringVar(value=str(Path.home() / "Documents"))
         self.vars = {}
         self._build_ui()
+        if self.workflow.key == "canada":
+            self.on_destination_changed()
         self._load_applicant_to_ui()
 
     def _build_ui(self):

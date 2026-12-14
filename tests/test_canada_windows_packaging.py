@@ -43,7 +43,7 @@ class CanadaWindowsPackagingTests(unittest.TestCase):
             self.assertIn(expected, builder)
         self.assertNotIn('"--specpath"', builder)
 
-    def test_packaged_self_test_requires_all_six_checks(self):
+    def test_packaged_self_test_requires_all_checks(self):
         builder = (ROOT / "tools/build_canada_windows.py").read_text(
             encoding="utf-8"
         )
@@ -52,6 +52,7 @@ class CanadaWindowsPackagingTests(unittest.TestCase):
             "empty_recipient_defaults",
             "legacy_settings_preserved",
             "tkinter_startup",
+            "desktop_start_profile",
             "bundled_template_pdf_generation",
             "bundled_canada_xfa_drafts",
             "bundled_canada_pdf_profile",

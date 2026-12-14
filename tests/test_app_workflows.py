@@ -7,13 +7,27 @@ import unittest
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from app import App
+from app import App, desktop_profile
 from australia.models import ApplicantData
 from canada.models import CanadaCase, IdentityData
 from workflows import get_workflow
 
 
 class AppWorkflowTests(unittest.TestCase):
+    def test_packaged_canada_executable_has_its_own_start_profile(self):
+        self.assertEqual(
+            desktop_profile("Canada_Visa_Generator.exe", frozen=True),
+            ("Canada", "Canada Visa Generator"),
+        )
+        self.assertEqual(
+            desktop_profile("956A_Generator.exe", frozen=True),
+            ("Australia", "Visa Automatic"),
+        )
+        self.assertEqual(
+            desktop_profile("Canada_Visa_Generator.exe", frozen=False),
+            ("Australia", "Visa Automatic"),
+        )
+
     def test_country_switch_hides_australia_controls_and_preserves_applicant(self):
         applicant = ApplicantData(family_name="EXAMPLE")
         ui = SimpleNamespace(
