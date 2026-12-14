@@ -5,6 +5,21 @@ on:
   push:
     tags:
       - "canada-v*"
+    # Build artifacts (no GitHub Release) for the Canada desktop branch, so
+    # the build can run before this workflow exists on the default branch.
+    branches:
+      - integrate-new-changes
+    paths:
+      - "app.py"
+      - "canada/**"
+      - "templates/**"
+      - "installer/**"
+      - "tools/build_canada_windows.py"
+      - "build_canada_windows.bat"
+      - "requirements.canada-desktop.txt"
+      - "instructions_canada.txt"
+      - "VERSION.txt"
+      - ".github/workflows/canada-windows-release.yml"
 
 permissions:
   contents: write
