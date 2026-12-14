@@ -2,6 +2,9 @@
 
 The Canada release is a parallel packaging path for the existing local Tkinter
 application. It does not replace or rename the existing Australia 956A release.
+The packaged `Canada_Visa_Generator.exe` starts directly with the Canada workflow
+and the `Canada Visa Generator` window title. Source execution and the existing
+`956A_Generator.exe` retain the Australia default.
 
 ## Build inputs
 
@@ -16,7 +19,9 @@ application. It does not replace or rename the existing Australia 956A release.
 
 Install Inno Setup 6, then run `build_canada_windows.bat` on 64-bit Windows.
 The script runs the complete desktop unit suite and smoke test before packaging.
-It then executes the packaged application's self-test.
+It then executes the packaged application's self-test, including the pinned
+Canada start profile, Tkinter startup, Australia 956A generation, Canada XFA
+draft generation and the bundled PDF import profile.
 
 Expected release files:
 
@@ -31,9 +36,17 @@ Actions workflow always uses this mode.
 
 ## CI release
 
-`.github/workflows/canada-windows-release.yml` can be started manually. A tag named
-`canada-vX.Y.Z`, matching `VERSION.txt`, additionally creates a GitHub release. The
-existing `vX.Y.Z` Australia release trigger remains unchanged.
+`.github/workflows/canada-windows-release.yml` runs for relevant pushes to
+`integrate-new-changes` and can also be started manually. Those runs upload a
+workflow artifact only, without creating a GitHub Release. A tag named
+`canada-vX.Y.Z`, matching `VERSION.txt`,
+additionally creates a GitHub release. The existing `vX.Y.Z` Australia release
+trigger remains unchanged.
+
+The verified branch build for version `0.1.6` is GitHub Actions run
+`49405765131`. It passed 216 unit tests, the smoke test, both packaged self-tests,
+silent installation and uninstallation. Its local artifact copies are stored in
+the ignored `release/` directory.
 
 ## Verification boundary
 

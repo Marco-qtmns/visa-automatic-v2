@@ -1,10 +1,10 @@
 # Canada – Import ausgefüllter Google Forms Antwort-PDFs
 
-Stand: 14.12.2026, Branch `integrate-new-changes` (Basis `cbac2a4`), nicht committet.
+Stand: 14.12.2026, Branch `integrate-new-changes` (Basis `cbac2a4`, Stand `90634d4`).
 
 ## Ablauf in der Desktop-Anwendung
 
-1. Ziel „Canada“ wählen, „Browse“ → Google Forms Antwort-PDF (`*.pdf`), CSV oder `.canada-case.json` auswählen.
+1. `Canada_Visa_Generator.exe` startet direkt im Canada-Modus. Über „Browse“ ein Google Forms Antwort-PDF (`*.pdf`), CSV oder `.canada-case.json` auswählen.
 2. „Read“: `CanadaWorkflow.read_source` erkennt `.pdf` und ruft `canada.pdf_source_reader.read_google_forms_pdf` auf, danach die bestehende `prepare_case`.
 3. Die bestehende Review-Oberfläche öffnet sich. Unklare Antworten erscheinen als `PDF_ANSWER_AMBIGUOUS` und sind dort manuell korrigierbar.
 4. „Create Canada PDF drafts“ erzeugt IMM5257, IMM5707 und IMM5476 über die bestehenden XFA-Generatoren. Unterschriften bleiben leer.
@@ -42,14 +42,20 @@ Alle Test-PDFs werden zur Laufzeit synthetisch erzeugt (`tests/canada_synthetic_
 
 ### Ergebnis vom 14.12.2026
 
-Linux, Python 3.12.16, PyMuPDF 1.28.2, pytest 8:
+Lokale Projekt-`.venv` (macOS, Python 3.14.7, PyMuPDF 1.28.2, `unittest`):
 
 | Gruppe | Ergebnis |
 |---|---|
-| PDF-Import, Packaging, App-Routing, Australien, Settings, Smoke | 41 passed |
-| Drafts, CSV-Import, Pipeline, Verified Intake, Name/Adresse | 63 passed |
-| Übrige Canada-Tests (Review, Familie, Coverage, Vorbereitung …) | 109 passed |
-| **Gesamt** | **213 passed, 0 failed** |
+| Vollständige Desktop-Suite einschliesslich PDF-/CSV-Import, XFA, Review und Australien | **216 passed, 0 failed** |
+| `tests/smoke_test.py` | **passed** |
+
+Windows-CI-Lauf [49405765131](https://github.com/Marco-qtmns/visa-automatic-v2/actions/runs/49405765131) (Python 3.13.17):
+
+- 216 Tests und Smoke-Test bestanden.
+- PyInstaller-Paket erfolgreich gebaut.
+- Portable und installierte Anwendung jeweils mit sieben Checks verifiziert; beide Berichte melden `ok: true`, Version `0.1.6` und Startprofil `Canada / canada / Canada Visa Generator`.
+- Inno-Setup-Installer automatisiert installiert, aus dem Installationsverzeichnis geprüft und wieder deinstalliert.
+- `Canada_Visa_Generator_Setup.exe` und `Canada_Visa_Generator_Portable.zip` als Branch-Artefakte erzeugt; auf diesem Branch wurde absichtlich kein öffentliches GitHub-Release erstellt.
 
 ### Prüfung mit dem Referenz-Antwort-PDF (14.12.2026)
 
@@ -64,8 +70,17 @@ Das Referenz-PDF (SHA-256 `7d4018df…998f`, 50 Seiten) wurde ausserhalb des Rep
 
 Beobachtungen für die Review-Praxis: Platzhalter in nicht kritischen Feldern (z. B. Arbeitgeber, Funktion, Sterbeangaben der Eltern) werden nicht als Fehler gemeldet; die Minderjährigkeitsprüfung (`LEGAL_GUARDIAN_REQUIRED`) greift erst, wenn das Antragsdatum im Review gesetzt ist.
 
+## Windows-Artefakte
+
+| Datei | SHA-256 |
+|---|---|
+| `Canada_Visa_Generator_Setup.exe` | `dbc8a1db26c4bc904fa1bfe89e211bc0b8b8bb6348122b5d8da6b19075a4fa44` |
+| `Canada_Visa_Generator_Portable.zip` | `2f748edce8a45e41f276ea7a90e6b9f991f41adad703d87a4ef0e048afa7772f` |
+
+Die ZIP-Integritätsprüfung war fehlerfrei. Als PDFs sind im Paket nur die drei gepinnten offiziellen Canada-Templates und das unveränderte Australia-Template enthalten; das Referenz-Antwort-PDF und gespeicherte Kundendaten sind nicht enthalten.
+
 ## Noch offen (vor „vollständig verifiziert“)
 
-- Die drei erzeugten Formulare in Adobe Acrobat öffnen und prüfen (Validierung, Barcodes, leere Unterschriften).
-- Testsuite zusätzlich unter Windows/macOS mit der Projekt-`.venv` ausführen.
-- `Canada_Visa_Generator_Setup.exe` und `Canada_Visa_Generator_Portable.zip` auf Windows mit `build_canada_windows.bat` bauen.
+- Die im Referenz-PDF gemeldeten kritischen Kundenangaben müssen ausdrücklich bestätigt bzw. korrigiert werden; insbesondere Dokumentnummern/-daten, Reisezeitraum/-dauer und die für den minderjährigen Antrag erforderlichen Angaben dürfen nicht geraten werden.
+- Danach müssen IMM5257, IMM5707 und IMM5476 aus dem korrigierten Fall erzeugt und in Adobe Acrobat vollständig geprüft werden (Werte, Validierung/Barcodes, Editierbarkeit und leere Unterschriften).
+- Ein manueller Start-/SmartScreen-Test auf den vorgesehenen Windows-10/11-Arbeitsplätzen bleibt zusätzlich zum automatisierten Windows-Runner sinnvoll.
