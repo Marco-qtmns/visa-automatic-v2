@@ -79,7 +79,7 @@ LABELS = {
     'PASSPORT_EXPIRES_BEFORE_TRAVEL': 'Passport expires before the planned trip ends',
     'TRIP_DATE_INVALID': 'Planned arrival/departure date is invalid or incomplete',
     'TRIP_DATE_RANGE_INVALID': 'Planned departure precedes planned arrival',
-    'TRIP_DURATION_MISMATCH': 'Planned duration contradicts the arrival/departure dates',
+    'TRIP_DURATION_MISMATCH': 'Planned duration contradicts the arrival/departure dates (not printed on the official forms; confirm the dates)',
     'PDF_ANSWER_AMBIGUOUS': 'Confirm or correct the answer that could not be read unambiguously from the PDF',
 }
 
@@ -263,11 +263,15 @@ def validate_case(source):
             elapsed = (date.fromisoformat(departure_date) - date.fromisoformat(arrival_date)).days
             entered = int(duration.group(1))
             # Intake wording may mean elapsed days or inclusive calendar days.
+            # trip.duration_days is not exported to IMM5257/IMM5707/IMM5476 (only
+            # the arrival/departure dates are), so a contradiction is shown for
+            # staff review but does not block draft generation.
             if entered not in (elapsed, elapsed + 1):
                 add('TRIP_DURATION_MISMATCH', 'trip.duration_days', 'trip', 'trip',
                     resolution='confirm_or_edit',
                     values={'entered_duration':str(entered), 'elapsed_days':str(elapsed),
-                            'inclusive_days':str(elapsed + 1)}, status='ERROR')
+                            'inclusive_days':str(elapsed + 1)},
+                    status='REVIEW', severity='warning')
     travel_end = departure_date or arrival_date
     if expiry_date and travel_end and expiry_date < travel_end:
         add('PASSPORT_EXPIRES_BEFORE_TRAVEL', 'passport.expiry_date', 'passport', 'passport',

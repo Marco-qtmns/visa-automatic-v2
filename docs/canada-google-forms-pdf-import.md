@@ -18,7 +18,7 @@ Passt ein PDF nicht zum verifizierten Profil (z. B. geänderte Fragetexte im Goo
 | `canada/pdf_source_reader.py` | Karten-Erkennung (PyMuPDF `get_text("dict")`, `get_text("words")`, `get_drawings()`), Fragezuordnung über die portugiesischen Beschriftungen, Extraktion von Freitext, Radio, Checkbox (auch über Seitenumbrüche), Datum (ISO 8601), Dropdown („Escolher“ = leer). Leere Partner-/Kinder-/Eltern-/Aktivitäts-/Dokumentblöcke erzeugen keine Datensätze. |
 | `canada/pdf_profile.py` | Eigenes, fingerprint-gebundenes PDF-Profil auf Basis der auditierten 234-Spalten-Zuordnung (233 Fragen + Zeitstempel). |
 | `canada/verified_intake.py` | Gemeinsamer `build_mapped_case` für CSV und PDF; `is_verified_profile`. |
-| `canada/validation.py`, `canada/provenance.py` | Neue Prüfungen (identische Namen, Platzhalter wie XXXX, Pass-Gültigkeit, Reisezeitraum, Reisedauer, unklare PDF-Antworten); Provenienz `pdf_explicit` / `pdf_ambiguous`. |
+| `canada/validation.py`, `canada/provenance.py` | Neue Prüfungen (identische Namen, Platzhalter wie XXXX, Pass-Gültigkeit, Reisezeitraum, Reisedauer, unklare PDF-Antworten). Eine widersprüchliche Reisedauer wird nur zur Prüfung angezeigt und blockiert nicht, weil die Angabe in keinem offiziellen Formular steht; massgeblich sind Ankunfts- und Abreisedatum.; Provenienz `pdf_explicit` / `pdf_ambiguous`. |
 | `canada/workflow.py`, `app.py` | PDF-Auswahl und -Import in der Tkinter-Desktop-Anwendung. |
 
 Kundenantworten werden nicht verändert: unklare Auswahlen bleiben leer und unbestätigt, ungültige Daten (z. B. 31/02/2024) werden unverändert zur Prüfung übernommen.

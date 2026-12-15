@@ -117,8 +117,12 @@ class PdfSourceValidationTests(unittest.TestCase):
         mismatch = issues(case, 'TRIP_DURATION_MISMATCH')
         self.assertEqual(len(mismatch), 1)
         self.assertEqual(mismatch[0].source_values['elapsed_days'], '14')
-        with self.assertRaisesRegex(ValueError, 'TRIP_DURATION_MISMATCH'):
-            ensure_generation_allowed(case)
+        # The duration answer is not exported to the official forms: the
+        # contradiction is reviewable but must not block draft generation.
+        self.assertEqual(mismatch[0].status, 'REVIEW')
+        self.assertEqual(mismatch[0].severity, 'warning')
+        ensure_generation_allowed(case)
+        self.assertEqual(case.trip.duration_days, '99 dias')
 
         case.trip.duration_days = '14'
         self.assertFalse(issues(case, 'TRIP_DURATION_MISMATCH'))
